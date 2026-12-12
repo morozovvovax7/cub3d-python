@@ -1,0 +1,17 @@
+NO textures/north.png
+SO textures/south.png
+WE textures/west.png
+EA textures/east.png
+DO textures/door.png
+SP textures/sprite.png
+F 60,60,70
+C 150,190,230
+
+111111111111
+10000X000001
+101111011101
+100001000001
+111101011101
+100000000001
+10EDX0000001
+111111111111

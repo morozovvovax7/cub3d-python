@@ -44,6 +44,19 @@ class Scene:
     floor: tuple[int, int, int]
     ceiling: tuple[int, int, int]
 
+    def toggle_door(self) -> bool:
+        p = self.player
+        x, y = int(p.x + p.dx), int(p.y + p.dy)
+        if not (0 <= y < len(self.grid) and 0 <= x < len(self.grid[y])):
+            return False
+        cell = self.grid[y][x]
+        if cell not in ("D", "d"):
+            return False
+        if cell == "d" and abs(p.x - x - 0.5) < 0.7 and abs(p.y - y - 0.5) < 0.7:
+            return False
+        self.grid[y][x] = "d" if cell == "D" else "D"
+        return True
+
     def blocking(self, x: int, y: int) -> bool:
         return (
             not (0 <= y < len(self.grid) and 0 <= x < len(self.grid[0]))

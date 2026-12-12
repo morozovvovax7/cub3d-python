@@ -24,8 +24,10 @@ class Renderer:
         im = Image.new("RGB", (w, h), s.ceiling)
         draw = ImageDraw.Draw(im)
         draw.rectangle((0, h // 2, w, h), fill=s.floor)
+        depths: list[float] = []
         for x in range(w):
             hit = cast_ray(s, p, *ray_direction(p, camera_x(x, w)))
+            depths.append(hit.distance)
             cols = self.columns[hit.facing]
             tx = min(len(cols) - 1, int(hit.wall_x * len(cols)))
             if hit.facing in ("SO", "WE"):
@@ -50,6 +52,31 @@ class Renderer:
                     (0.85 if hit.side else 1) / (1 + 0.12 * hit.distance)
                 )
             im.paste(strip, (x, lo))
+        if "SP" in s.textures:
+            sprite = Image.open(s.textures["SP"]).convert("RGBA")
+            px, py = p.plane
+            det = px * p.dy - p.dx * py
+            objects = [
+                (x + 0.5 - p.x, y + 0.5 - p.y)
+                for y, row in enumerate(s.grid)
+                for x, c in enumerate(row)
+                if c == "X"
+            ]
+            for dx, dy in sorted(
+                objects, key=lambda v: v[0] ** 2 + v[1] ** 2, reverse=True
+            ):
+                depth = (-py * dx + px * dy) / det
+                if depth <= 0.1:
+                    continue
+                lateral = (p.dy * dx - p.dx * dy) / det
+                center = int(w * (1 + lateral / depth) / 2)
+                size = max(1, min(4 * h, int(h / depth)))
+                scaled = sprite.resize((size, size))
+                left, top = center - size // 2, (h - size) // 2
+                for sx in range(max(0, left), min(w, left + size)):
+                    if depth < depths[sx]:
+                        strip = scaled.crop((sx - left, 0, sx - left + 1, size))
+                        im.paste(strip, (sx, top), strip)
         if minimap:
             k = min(8, 160 / max(len(s.grid), len(s.grid[0])))
             draw = ImageDraw.Draw(im)
@@ -74,7 +101,7 @@ def run(scene: Scene, w: int, h: int) -> None:
     photo: ImageTk.PhotoImage | None = None
 
     def key(e: tk.Event[tk.Misc]) -> str:
-        return {87: "w", 65: "a", 83: "s", 68: "d", 77: "m", 70: "f"}.get(
+        return {87: "w", 65: "a", 83: "s", 68: "d", 77: "m", 70: "f", 69: "e"}.get(
             e.keycode, e.keysym.lower()
         )
 
@@ -93,10 +120,29 @@ def run(scene: Scene, w: int, h: int) -> None:
             shade = not shade
         if k == "m" and k not in keys:
             mini = not mini
+        if k == "e" and k not in keys:
+            scene.toggle_door()
         keys.add(k)
 
     root.bind("<KeyPress>", down)
     root.bind("<KeyRelease>", lambda e: keys.discard(key(e)))
+
+    mouse_x: int | None = None
+
+    def motion(e: tk.Event[tk.Misc]) -> None:
+        nonlocal mouse_x
+        if mouse_x is not None:
+            scene.player.rotate((e.x - mouse_x) * 0.003)
+        mouse_x = e.x
+
+    def leave(e: tk.Event[tk.Misc]) -> None:
+        nonlocal mouse_x
+        mouse_x = None
+        keys.clear()
+
+    label.bind("<Motion>", motion)
+    label.bind("<Leave>", leave)
+    root.bind("<FocusOut>", leave)
 
     def frame() -> None:
         nonlocal last, photo

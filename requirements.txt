@@ -1,0 +1,4 @@
+Pillow
+pytest
+mypy
+ruff
